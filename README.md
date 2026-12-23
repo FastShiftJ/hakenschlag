@@ -1,6 +1,6 @@
 # Hakenschlag
 
-Ein 2D-Geschicklichkeitsspiel von Fast-Shift_J Studios. Ein Hase schwingt am Seil von Haken zu Haken durch eine endlose Schlucht: unten Lava, oben Stacheln.
+Ein 2D-Geschicklichkeitsspiel von Fast-Shift_J Studios. Ein Hase schwingt am Seil von Haken zu Haken durch Schlucht, Eishöhle und Großstadt bei Nacht.
 
 ## Spielen
 
@@ -11,11 +11,27 @@ Ein 2D-Geschicklichkeitsspiel von Fast-Shift_J Studios. Ein Hase schwingt am Sei
 - **M**: Ton an oder aus
 - **P**: Pause
 
-Der Rekord wird lokal im Browser gespeichert.
+Spielstand, Münzen und Geister werden lokal im Browser gespeichert.
+
+## Inhalt
+
+- **Endlosmodus:** Alle 150 m wechselt die Welt. In der Eishöhle fallen Zapfen, in der Großstadt fliegen Drohnen.
+- **Haken:** Schleuderhaken geben Extra-Schwung, bewegliche pendeln, Bröckelhaken brechen nach 1,7 s ab.
+- **20 feste Level** mit Zielflagge, Bestzeit und bis zu 3 Sternen
+- **Geist:** fliegt die Rekordrunde auf derselben Strecke nach, in Leveln die Bestzeit
+- **Shop** für Figuren, Seile und Leuchtspuren, dazu täglich drei Aufträge
 
 ## Aufbau
 
-Alles steckt in `index.html`:
+Das ganze Spiel steckt in `index.html`:
 
-- **Kern** (zwischen `KERN-ANFANG` und `KERN-ENDE`): Physik und Weltbau, ohne DOM. Ein Löser prüft jeden Haken mit der Physik des Spiels, bevor er gesetzt wird. So bleibt jeder Abschnitt schaffbar, und die Münzen liegen auf der geprüften Flugbahn.
-- **Spiel**: Eingabe, Ablauf, Kamera, Zeichnen und Ton.
+- **Kern** (zwischen `KERN-ANFANG` und `KERN-ENDE`): Physik, Weltbau und Leveldaten, ohne DOM. Ein Löser prüft jeden Haken mit der Physik des Spiels, bevor er gesetzt wird. Die Münzen liegen auf der geprüften Flugbahn.
+- **Spiel:** Eingabe, Ablauf, Menüs, Zeichnen und Ton.
+
+## Werkzeuge
+
+Zum Entwickeln, mit Node:
+
+- `node werkzeug/test-strecke.js [Seed] [Anzahl] [Haken]`: baut Endlosstrecken und lässt einen Bot hindurchfliegen
+- `node werkzeug/test-spiel.js`: spielt im echten Browser, alle Level eingeschlossen (braucht Playwright)
+- `node werkzeug/level-bauen.js`: baut die 20 Level neu. Nach Änderungen an der Physik nötig.
