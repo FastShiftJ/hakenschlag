@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hakenschlag</title>
+<meta name="claude:search" content="Hakenschlag ist ein 2D-Geschicklichkeitsspiel von Fast-Shift_J Studios. Ein orangefarbener Hase schwingt mit einem Seil von Haken zu Haken durch eine endlose Schlucht, unten Lava, oben Stacheln. Gedrückt halten hängt das Seil ein, loslassen lässt ihn fliegen. Mit Münzen, Meterzähler, Rekord und Sofort-Neustart. Endless Runner, Seilschwung-Spiel, Swing Game, One-Button-Game, flache kräftige Grafik.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Rubik:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--rock:#3a1338;--cream:#fff3dc;--orange:#ff7a1a;--coin:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--rock);color:var(--cream);font:500 16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+main{position:relative;height:100%;cursor:pointer}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+h1,.zahl,button.los{font-family:"Dela Gothic One",Rubik,"Arial Black",sans-serif;font-weight:400}
+/* Schriftzüge mit fester Kontur, lesbar auf Himmel und Fels */
+h1,.zahl,.kontur{paint-order:stroke fill;-webkit-text-stroke:.16em var(--rock);stroke-linejoin:round}
+p{margin:0}
+#hud{position:absolute;inset:0 0 auto 0;padding:10px 72px 0 18px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none;transition:opacity .15s}
+#meter{font-size:clamp(34px,6vmin,54px);line-height:1.05;display:flex;align-items:baseline}
+#meter i{font-style:normal;display:inline-block;width:.86em;text-align:center}
+#meter small{font-size:.5em;margin-left:.2em}
+#neben{display:flex;gap:18px;font-weight:700;font-size:17px;line-height:44px;white-space:nowrap}
+#neben svg{width:18px;height:18px;vertical-align:-3px;margin-right:5px}
+#ton{position:absolute;top:10px;right:14px;width:44px;height:44px;border:0;border-radius:12px;background:var(--rock);color:var(--cream);display:grid;place-items:center;cursor:pointer}
+#ton svg{width:24px;height:24px}
+#ton[aria-pressed=true] .an,#ton[aria-pressed=false] .aus{display:none}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none;padding:0 16px}
+section[hidden]{display:none}
+h1{margin:0;font-size:clamp(40px,min(11vw,15vh),108px);line-height:1.02;letter-spacing:-.01em}
+#start{padding-top:clamp(64px,12vh,150px)}
+#start .von{background:var(--rock);border-radius:10px;padding:5px 14px;font-weight:700;font-size:clamp(15px,2.2vmin,18px);margin-top:8px}
+.tipps{position:absolute;bottom:max(18px,3.5vh);left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center}
+.tipps span{background:var(--rock);border-radius:12px;padding:9px 16px}
+.tipps b{color:#ff9a4d;font-weight:700}
+#ende,#pause{justify-content:center;gap:6px}
+#ende .zahl{font-size:clamp(64px,17vmin,148px);line-height:1}
+#ende .zahl small{font-size:.42em;margin-left:.34em}
+#ende .neu{background:var(--orange);color:#2b0c2a;font-weight:700;font-size:19px;padding:5px 18px;border-radius:10px;transform:rotate(-2.5deg)}
+#ende .info{background:var(--rock);border-radius:12px;padding:8px 18px;font-weight:700;font-size:17px}
+button.los{pointer-events:auto;margin-top:12px;border:0;border-radius:16px;background:var(--orange);color:#2b0c2a;font-size:24px;padding:13px 34px 15px;box-shadow:0 6px 0 #a93f06;cursor:pointer}
+#pause p{background:var(--rock);border-radius:14px;padding:14px 24px;font-weight:700;font-size:19px}
+@media(max-width:520px){#neben{flex-direction:column;gap:0;align-items:flex-end;font-size:16px;line-height:23px}#hud{padding-top:12px}}
+@media(max-height:480px){.tipps{bottom:10px}.tipps span{padding:4px 12px;font-size:15px}#start{padding-top:8.5vh}h1{font-size:clamp(28px,10.5vh,48px)}#start .von{margin-top:0;padding:1px 12px;font-size:14px}#ende{gap:3px}#ende .zahl{font-size:64px}button.los{margin-top:6px;padding:9px 28px 11px}}
+@media(prefers-reduced-motion:no-preference){#ende:not([hidden])>*{animation:rein .22s cubic-bezier(.2,1.5,.5,1) both}@keyframes rein{from{scale:.7;opacity:0}}}
+</style>
+</head>
+<body>
+<main id="spiel">
+  <canvas id="bild" role="img" aria-label="Ein Hase schwingt am Seil durch eine Schlucht mit Lava und Stacheln"></canvas>
+  <div id="hud">
+    <p id="meter" class="zahl" aria-label="Meter"></p>
+    <div id="neben"><p class="kontur">Rekord <span id="rekord">0</span> m</p><p class="kontur"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#ffd23f" stroke="#3a1338" stroke-width="2"/><path d="M10 6v8" stroke="#c98a00" stroke-width="3" stroke-linecap="round"/></svg><span id="muenzen">0</span></p></div>
+  </div>
+  <section id="start">
+    <h1>Hakenschlag</h1>
+    <p class="von">von Fast-Shift_J Studios</p>
+    <p class="tipps"><span><b>Halten</b> hängt das Seil ein</span><span><b>Loslassen</b> lässt dich fliegen</span><span>Leertaste, Maus oder Finger</span></p>
+  </section>
+  <section id="ende" hidden aria-live="polite">
+    <p class="neu" id="neu">Neuer Rekord!</p>
+    <p class="zahl"><span id="endM">0</span><small>m</small></p>
+    <p class="info" id="endInfo"></p>
+    <button class="los" id="nochmal" type="button">Nochmal</button>
+  </section>
+  <section id="pause" hidden><p>Pause. Drücken zum Weiterspielen.</p></section>
+  <button id="ton" type="button" aria-pressed="false" aria-label="Ton stummschalten">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.500z" fill="currentColor"/><path class="an" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.300a8 8 0 0 1 0 11.4"/><path class="aus" d="m16 9.5 5 5m0-5-5 5"/></svg>
+  </button>
+</main>
+
+<script>
+/*KERN-ANFANG  Physik und Weltbau. Ohne DOM, damit der Löser exakt dieselbe Physik rechnet wie das Spiel. */
+const DT = 1/120;            // fester Zeitschritt
+const G = 1900;              // Schwerkraft
+const LAVA = 800;            // Höhe der Lavaoberfläche (y zeigt nach unten)
+const R = 15;                // Trefferradius der Figur
+const ZAHN = 44;             // Breite eines Stachels
+const METER = 40;            // Einheiten pro Meter
+const START = {x:0, y:402, vx:430, vy:-280, L:0, t:0};
+
+const kopie = s => ({x:s.x, y:s.y, vx:s.vx, vy:s.vy, L:s.L, t:s.t});
+const hash = n => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
+const zufall = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const klemm = (v, a, b) => v < a ? a : v > b ? b : v;
+const misch = (a, b, t) => a + (b - a) * t;
+
+function einhaengen(s, h) { s.L = Math.max(40, Math.hypot(s.x - h.x, s.y - h.y)); s.t = 0; }
+
+/* Ein Zeitschritt. h = Haken, an dem die Figur hängt, oder null im Flug. */
+function schritt(s, h) {
+  s.vy += G * DT;
+  if (h) {
+    s.t += DT;
+    // Das Seil zieht sich weich auf die Länge des Hakens ein (oder gibt nach).
+    const dL = h.L - s.L, zug = dL < 0 ? Math.max(dL * 7, -720) : Math.min(dL * 6, 480);
+    s.L += zug * DT;
+    const dx = s.x - h.x, dy = s.y - h.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
+    let vr = s.vx * nx + s.vy * ny, vt = s.vx * ny - s.vy * nx;      // vt > 0: vorwärts unter dem Haken durch
+    const ri = vt < -30 ? -1 : 1, dehn = d - s.L;
+    if (dehn > 0) {
+      // Weiche Feder statt hartem Ruck; was die Dämpfung schluckt, wird zu Schwung.
+      const w = 12 + 16 * Math.min(1, s.t / .25);
+      vr -= w * w * dehn * DT;
+      const rel = vr - zug;
+      if (rel > 0) {
+        const nv = zug + rel * Math.exp(-1.8 * w * DT), frei = vr * vr - nv * nv;
+        if (frei > 0) vt = ri * Math.sqrt(vt * vt + frei * .8);
+        vr = nv;
+      }
+    }
+    if (dehn > -10 && s.L > h.L * .6) {
+      // Schwung halten: zu müde Schwünge werden angeschoben, überdrehte sanft gebremst.
+      const vb = Math.sqrt(Math.max(0, vt * vt + vr * vr + 2 * G * (h.y + h.L - s.y)));
+      if (vb < h.v) vt += ri * Math.min(1, (h.v - vb) / 120) * 1500 * DT;
+      else if (vb > h.v + 130) vt -= Math.sign(vt) * Math.min(1, (vb - h.v - 130) / 200) * 1500 * DT;
+    }
+    s.vx = vr * nx + vt * ny; s.vy = vr * ny - vt * nx;
+  } else if (s.vy > 1150) s.vy = 1150;
+  s.x += s.vx * DT; s.y += s.vy * DT;
+}
+
+/* Felsdecke: Stützpunkte, dazwischen weich überblendet. */
+function decke(w, x) {
+  const c = w.decke; let i = c.length - 1;
+  while (i > 0 && c[i].x > x) i--;
+  const a = c[i], b = c[i + 1];
+  if (!b || x <= a.x) return a.y;
+  const t = (x - a.x) / (b.x - a.x);
+  return a.y + (b.y - a.y) * t * t * (3 - 2 * t);
+}
+const zahnHoehe = k => 36 + 20 * hash(k + 9000);
+function spitze(w, x) {
+  const k = Math.floor(x / ZAHN), f = x / ZAHN - k;
+  return decke(w, (k + .5) * ZAHN) + zahnHoehe(k) * (1 - Math.abs(2 * f - 1));
+}
+/* 0 = frei, 1 = Lava, 2 = Stacheln. rand = Sicherheitsabstand des Lösers. */
+function treffer(w, s, rand) {
+  if (s.y + R + rand > LAVA) return 1;
+  const o = s.y - R - rand;
+  if (o > 460) return 0;
+  return o < spitze(w, s.x) || o + 5 < spitze(w, s.x - 10) || o + 5 < spitze(w, s.x + 10) ? 2 : 0;
+}
+
+/* ---- Löser: beweist, dass der Haken b von a aus erreichbar ist ---- */
+function faengt(w, s, b) {
+  einhaengen(s, b);
+  let vorbei = false;
+  for (let i = 0; i < 120; i++) {
+    schritt(s, b);
+    if (treffer(w, s, 6)) return false;
+    if (s.x > b.x + 20 && s.vx > 0) vorbei = true;
+  }
+  return vorbei;
+}
+/* Längstes zusammenhängendes Zeitfenster zum Loslassen, in Schritten von 1/60 s. */
+function* fenster(w, bahn, b) {
+  let lauf = [], best = [];
+  for (const q of bahn) {
+    const s = kopie(q.s); let g = [], gb = [];
+    for (let k = 1; k < 170; k++) {
+      schritt(s, null);
+      if (treffer(w, s, 6) || s.x > b.x - 30) break;
+      if (k % 6) continue;
+      if (faengt(w, kopie(s), b)) g.push({k, s: kopie(s)});
+      else { if (g.length > gb.length) gb = g; g = []; }
+    }
+    if (g.length > gb.length) gb = g;
+    if (gb.length >= 3) lauf.push({n: q.n, s: q.s, g: gb[gb.length * .7 | 0]});       // mind. 150 ms Spielraum beim Greifen
+    else { if (lauf.length > best.length) best = lauf; lauf = []; }
+    yield;
+  }
+  return lauf.length > best.length ? lauf : best;
+}
+/* An a hängen bleiben: erster Vorwärtsschwung (im Fluss) und eingependelter Schwung. */
+function haenge(w, s0, a) {
+  const s = kopie(s0), erst = [], ruhe = []; einhaengen(s, a);
+  let phase = 0, vor = false;
+  for (let n = 1; n < 1440; n++) {             // 12 s hängen: danach ist jeder Schwung eingependelt
+    schritt(s, a);
+    if (treffer(w, s, 4)) return null;
+    const auf = s.x > a.x && s.vx > 0;
+    if (auf && !vor && n > 330 && phase < 2) phase = 2; else if (!auf && vor) phase = phase === 2 ? 3 : phase || 1;
+    vor = auf;
+    if (auf && n % 2 === 0) { if (phase === 0) erst.push({n, s: kopie(s)}); else if (phase === 2) ruhe.push({n, s: kopie(s)}); }
+  }
+  return ruhe.length ? {erst, ruhe} : null;
+}
+function* loese(w, a, b, min) {
+  const plaene = [];
+  for (const an of a.an) {
+    const h = haenge(w, an, a);
+    if (!h) return null;
+    if (!plaene.length) {
+      const f = yield* fenster(w, h.erst, b); if (f.length < min) return null;
+      const r = yield* fenster(w, h.ruhe, b); if (r.length < min) return null;
+      plaene.push(f, r);
+    }
+  }
+  const mitten = plaene.map(f => ({breite: f.length, ...f[f.length >> 1]}));
+  // Auch die Ankunft an b muss halten, Rückschwung eingeschlossen. Sonst gäbe es Sackgassen.
+  return mitten.every(q => haenge(w, q.g.s, b)) ? mitten : null;
+}
+
+/* ---- Weltbau: Abschnitte mit eigenem Charakter ---- */
+const ABSCHNITTE = {
+  lauf:    (i, z) => ({dx: 330 + 60 * z(), dy: 50 * (z() - .5)}),
+  hoch:    (i, z) => ({dx: 320 + 50 * z(), dy: -35 - 40 * z()}),
+  runter:  (i, z) => ({dx: 350 + 70 * z(), dy: 35 + 45 * z()}),
+  zacken:  (i, z) => ({dx: 330 + 60 * z(), dy: (i % 2 ? 1 : -1) * (60 + 60 * z())}),
+  weit:    (i, z) => ({dx: 430 + 80 * z(), dy: 40 * (z() - .5)}),
+  zapfen:  (i, z) => ({dx: 370 + 60 * z(), dy: 40 * (z() - .5), zapfen: 110 + 150 * z()}),
+  enge:    (i, z) => ({dx: 320 + 60 * z(), dy: 40 * (z() - .5), eng: 1, y: 430}),
+};
+function neueWelt(seed) {
+  const h = {x: 250, y: 330, L: 215, v: 880, an: [kopie(START)], m: 0};
+  const w = {z: zufall(seed), haken: [h], decke: [{x: -900, y: 70}, {x: 250, y: 74}], muenzen: [], art: 'lauf', rest: 4, i: 0};
+  w.bau = baue(w);
+  return w;
+}
+function* baue(w) {
+  const z = w.z;
+  for (;;) {
+    const a = w.haken[w.haken.length - 1], n = w.i + 1, schwer = 1 - Math.exp(-n / 34);
+    if (w.rest-- <= 0) {
+      const pool = n < 9 ? ['lauf', 'runter', 'hoch'] : n < 18 ? ['lauf', 'zacken', 'weit', 'runter', 'hoch'] : ['zacken', 'weit', 'zapfen', 'enge', 'hoch', 'runter', 'zapfen'];
+      let neu; do neu = pool[z() * pool.length | 0]; while (neu === w.art);
+      w.art = neu; w.rest = 4 + (z() * 4 | 0);
+    }
+    for (let v = 0; ; v++) {
+      const sanft = Math.min(1, v / 9), hart = (.45 + .55 * schwer) * (1 - sanft);       // jeder Fehlversuch macht es leichter
+      const p = ABSCHNITTE[w.art](w.i, z);
+      const mitte = p.y || 350;
+      const dx = misch(330, p.dx, Math.min(1, hart * 1.25)) * (1 + .2 * schwer);
+      let y = a.y + p.dy * (.5 + hart * .7) + (mitte - a.y) * (p.y ? .4 : .14);
+      if (y < 255 || y > 490) y = a.y - p.dy * .6;                  // am Rand umkehren statt kleben bleiben
+      y = klemm(misch(y, a.y + (350 - a.y) * .3, sanft), 255, 490);
+      const b = {x: a.x + dx, y, L: Math.min(200 + 55 * z(), LAVA - 75 - y), v: 880 + 170 * schwer, an: null, m: w.muenzen.length};
+      const la = w.decke[w.decke.length - 1];
+      let cy = klemm(y - misch(p.eng ? 210 : 290, p.eng ? 125 : 140, hart) - 20 * sanft, 58, 320);
+      if (sanft === 1) cy = Math.min(cy, la.y);
+      const my = klemm((la.y + cy) / 2 + (p.zapfen || 0) * hart, 58, Math.min(a.y, y) - 78);
+      w.decke.push({x: a.x + dx * (.42 + .16 * z()), y: Math.max(58, my)}, {x: b.x, y: cy});
+      const plan = yield* loese(w, a, b, Math.round(misch(13, 7, schwer)));      // Fenster: 215 ms am Anfang, später mind. 115 ms
+      if (!plan) {
+        w.decke.length -= 2; yield;
+        if (v > 30 && w.haken.length > 5) { w.haken.pop(); w.i--; w.decke.length -= 2; w.muenzen.length = a.m; w.zurueck = (w.zurueck || 0) + 1; break; }
+        continue;
+      }
+      b.an = plan.map(q => q.g.s);
+      a.plan = plan;
+      muenzen(w, plan[0]);
+      w.haken.push(b); w.i++;
+      break;
+    }
+    yield w.haken.length;
+  }
+}
+/* Münzen exakt auf der geprüften Flugbahn, vom Loslassen bis zum nächsten Greifen. */
+function muenzen(w, p) {
+  if (w.haken.length > 3 && w.z() < .12) return;
+  const s = kopie(p.s); let weg = 0, naechst = 40;
+  for (let k = 0; k < p.g.k; k++) {
+    schritt(s, null); weg += Math.hypot(s.vx, s.vy) * DT;
+    if (weg >= naechst) { w.muenzen.push({x: s.x, y: s.y}); naechst += 46; }
+  }
+}
+/* Baut weiter, bis genug Haken da sind oder das Zeitbudget (ms) verbraucht ist. */
+function baueBis(w, x, budget) {
+  const t = performance.now();
+  while (w.haken[w.haken.length - 1].x < x) { w.bau.next(); if (budget && performance.now() - t > budget) return false; }
+  return true;
+}
+const naechsterHaken = (w, s) => { for (const h of w.haken) if (h.x > s.x + 8) return h; return null; };
+/*KERN-ENDE*/
+</script>
+<script>
+/* ---- Spiel: Eingabe, Ablauf, Kamera, Zeichnen, Ton ---- */
+const $ = id => document.getElementById(id), bild = $('bild'), c = bild.getContext('2d');
+const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+const TAU = Math.PI * 2, FELSKANTE = 24, BODEN = START.y + 38;      // Startvorsprung
+const FELS = '#3a1338', CREME = '#fff3dc', ORANGE = '#ff7a1a', MUENZE = '#ffd23f';
+
+const lager = {
+  lies(k) { try { return JSON.parse(localStorage.getItem('hakenschlag.' + k)); } catch { return null; } },
+  schreib(k, v) { try { localStorage.setItem('hakenschlag.' + k, JSON.stringify(v)); } catch {} },
+};
+let rekord = lager.lies('rekord') | 0, stumm = !!lager.lies('stumm'), laeufe = lager.lies('laeufe') | 0;
+window.claude?.hot?.snapshot?.(() => ({rekord}));
+window.claude?.hot?.ready?.(d => { if ((d?.rekord | 0) > rekord) { rekord = d.rekord | 0; $('rekord').textContent = rekord; } });
+
+let welt, vorrat, s, alt, haken, ziel, stand, modus, weit, geld, tZeit, todArt, alterRekord, rekordGemeldet;
+let halten = false, angehalten = false, rest = 0, letzte = 0, uhr = 0;
+let teile = [], spur = [], blitz = 0, wackel = 0, seilNeu = 9, zielNeu = 0, zielAlt = null;
+const kam = {x: 0, v: 0, y: 0};
+const hase = {rot: 0, dreh: 0, arm: 0, bein: 0, ohr: [[0, 0], [0, 0], [0, 0], [0, 0]], blinzeln: 2};
+const sicht = {w: 1, h: 1, s: 1, dpr: 1, vw: 1, vh: 1, oben: 0, anker: .28};
+
+const saat = () => (Math.random() * 2 ** 31) | 0;
+function neuerLauf() {
+  welt = vorrat || neueWelt(saat()); vorrat = null;
+  baueBis(welt, 2000);
+  s = kopie(START); s.vx = s.vy = 0; alt = kopie(s);
+  haken = null; ziel = welt.haken[0]; stand = true; modus = 'bereit';
+  weit = geld = 0; todArt = 0; rest = 0; teile = []; spur = []; blitz = wackel = 0; seilNeu = 9;
+  alterRekord = rekord; rekordGemeldet = false;
+  Object.assign(hase, {rot: 0, dreh: 0, arm: 0, bein: 0});
+  for (const o of hase.ohr) { o[0] = s.x - 6; o[1] = s.y - 50; }
+  kam.x = kamZiel(); kam.v = 0; kam.y = 0;
+  $('ende').hidden = true; $('start').hidden = false; $('hud').style.opacity = 0;
+  $('muenzen').textContent = 0; $('rekord').textContent = rekord; zeigeMeter(0);
+}
+let meterAlt = -1;
+function zeigeMeter(m) {
+  if (m === meterAlt) return; meterAlt = m;
+  $('meter').innerHTML = [...String(m)].map(z => `<i>${z}</i>`).join('') + '<small>m</small>';
+}
+
+/* Eingabe: jede Taste, jeder Finger, jede Maustaste bedeutet dasselbe. */
+function druck() {
+  tonStart();
+  if (angehalten) { angehalten = false; $('pause').hidden = true; letzte = 0; }
+  if (modus === 'tot') { if (tZeit < .28) return; neuerLauf(); }
+  halten = true;
+  if (modus === 'bereit') { modus = 'lauf'; $('start').hidden = true; $('hud').style.opacity = 1; }
+}
+function los() { halten = false; }
+const zeiger = new Set();
+$('spiel').addEventListener('pointerdown', e => {
+  if (e.target.closest('#ton') || (e.pointerType === 'mouse' && e.button === 2)) return;
+  e.preventDefault(); zeiger.add(e.pointerId); druck();
+});
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (zeiger.delete(e.pointerId) && !zeiger.size) los(); });
+for (const t of ['touchstart', 'touchmove', 'contextmenu', 'dblclick']) $('spiel').addEventListener(t, e => { if (!e.target.closest('#ton')) e.preventDefault(); }, {passive: false});
+let taste = null;
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'm' && !e.repeat) return tonUm();
+  if ((k === 'p' || k === 'escape') && !e.repeat) return angehalten ? druckKurz() : pause();
+  if (e.target === $('ton') && (k === ' ' || k === 'enter')) return;
+  if (!(k.length === 1 || k === 'enter' || k.startsWith('arrow'))) return;
+  e.preventDefault(); if (e.repeat || taste) return;
+  taste = e.code || k; druck();
+});
+addEventListener('keyup', e => { if (taste === (e.code || e.key.toLowerCase())) { taste = null; los(); } });
+function druckKurz() { angehalten = false; $('pause').hidden = true; letzte = 0; }
+function pause() { if (modus !== 'lauf' || angehalten) return; angehalten = true; $('pause').hidden = false; loslassenAlles(); windAus(); }
+function loslassenAlles() { zeiger.clear(); taste = null; halten = false; }
+addEventListener('blur', () => { loslassenAlles(); pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { loslassenAlles(); pause(); } });
+$('ton').addEventListener('click', () => { tonStart(); tonUm(); $('ton').blur(); });
+
+/* ---- Ton ---- */
+let ak = null, laut, wind, rausch;
+function tonStart() {
+  if (ak) { if (ak.state === 'suspended') ak.resume().catch(() => {}); return; }
+  try {
+    ak = new (window.AudioContext || window.webkitAudioContext)();
+    laut = ak.createGain(); laut.gain.value = stumm ? 0 : .5; laut.connect(ak.destination);
+    rausch = ak.createBuffer(1, ak.sampleRate, ak.sampleRate);
+    const d = rausch.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const q = ak.createBufferSource(), f = ak.createBiquadFilter(), g = ak.createGain();
+    q.buffer = rausch; q.loop = true; f.type = 'bandpass'; f.Q.value = .8; f.frequency.value = 400; g.gain.value = 0;
+    q.connect(f).connect(g).connect(laut); q.start(); wind = {f, g};
+  } catch { ak = null; }
+}
+function tonZeigen() { $('ton').setAttribute('aria-pressed', stumm); $('ton').setAttribute('aria-label', stumm ? 'Ton einschalten' : 'Ton stummschalten'); }
+function tonUm() { stumm = !stumm; lager.schreib('stumm', stumm); if (ak) laut.gain.value = stumm ? 0 : .5; tonZeigen(); }
+function klang(f0, f1, dauer, art = 'triangle', v = .2, warte = 0) {
+  if (!ak) return; const t = ak.currentTime + warte, o = ak.createOscillator(), g = ak.createGain();
+  o.type = art; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dauer);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dauer);
+  o.connect(g).connect(laut); o.start(t); o.stop(t + dauer);
+}
+function zisch(f0, f1, dauer, v) {
+  if (!ak) return; const t = ak.currentTime, q = ak.createBufferSource(), f = ak.createBiquadFilter(), g = ak.createGain();
+  q.buffer = rausch; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dauer);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dauer);
+  q.connect(f).connect(g).connect(laut); q.start(t, Math.random() * .5, dauer);
+}
+function windAus() { if (wind) wind.g.gain.setTargetAtTime(0, ak.currentTime, .05); }
+
+/* ---- Spieltakt ---- */
+let folge = 0, folgeT = 0, flugT = 0, gegriffen = false;
+function takt() {
+  alt.x = s.x; alt.y = s.y;
+  if (stand) {
+    if (!halten) return;
+    stand = false; s.vx = START.vx; s.vy = START.vy; staub(s.x, BODEN, 8, CREME); zisch(500, 1400, .15, .2);
+  }
+  if (halten && !haken && !gegriffen) {
+    const h = naechsterHaken(welt, s);
+    if (h) { haken = h; gegriffen = true; einhaengen(s, h); seilNeu = 0; zisch(1800, 600, .09, .35); klang(520, 260, .09, 'square', .07); funken(h.x, h.y, 7); }
+  } else if (!halten) {
+    if (haken) {
+      haken = null; zisch(500, 1500, .22, .25);
+      if (s.vy < -260 && s.vx > 120 && !ruhig.matches) hase.salto = true;
+    }
+    gegriffen = false;
+  }
+  schritt(s, haken);
+  // Startvorsprung und linke Wand
+  if (s.x < FELSKANTE + 6 && s.y > BODEN - 38) {
+    if (alt.y <= BODEN - 36 && s.vy > 0 && !haken) { s.y = BODEN - 38; s.vx = s.vy = 0; stand = true; }
+    else if (s.y > BODEN - 24) { s.x = FELSKANTE + 6; s.vx = Math.abs(s.vx) * .4; }
+  }
+  if (s.x < -250) { s.x = -250; s.vx = Math.abs(s.vx) * .4; }
+  weit = Math.max(weit, s.x);
+  folgeT -= DT; if (folgeT < 0) folge = 0;
+  for (let i = 0; i < welt.muenzen.length; i++) {
+    const m = welt.muenzen[i]; if (m.x > s.x + 200) break;
+    const dx = s.x - m.x, dy = s.y - m.y, d = dx * dx + dy * dy;
+    if (d < 34 * 34) {
+      welt.muenzen.splice(i--, 1); geld++; $('muenzen').textContent = geld;
+      const n = Math.min(folge++, 12); folgeT = .6; klang(740 * 2 ** (n / 12), 745 * 2 ** (n / 12), .07, 'square', .06); klang(1110 * 2 ** (n / 12), 1115 * 2 ** (n / 12), .2, 'triangle', .16, .05);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; teile.push({x: m.x, y: m.y, vx: Math.cos(a) * 190 + s.vx * .3, vy: Math.sin(a) * 190, r: 5, t: 0, d: .35, f: MUENZE, g: 0}); }
+    } else if (d < 95 * 95) { const z = 9 * DT; m.x += dx * z; m.y += dy * z; }
+  }
+  const m = Math.floor(weit / METER);
+  if (!rekordGemeldet && alterRekord > 0 && m > alterRekord) {
+    rekordGemeldet = true; [0, 4, 7, 12].forEach((n, i) => klang(523 * 2 ** (n / 12), 523 * 2 ** (n / 12), .18, 'triangle', .2, i * .07));
+    for (let k = 0; k < 18; k++) teile.push({x: s.x, y: s.y, vx: s.vx * .6 + (Math.random() - .5) * 500, vy: -Math.random() * 520, r: 4 + Math.random() * 5, t: 0, d: .9, f: k % 2 ? ORANGE : CREME, g: 900});
+  }
+  todArt = treffer(welt, s, 0);
+  if (todArt) sterben();
+}
+function sterben() {
+  modus = 'tot'; tZeit = 0; haken = null; wackel = 1; blitz = 1; hase.salto = false;
+  const m = Math.floor(weit / METER), neu = m > rekord;
+  if (neu) { rekord = m; lager.schreib('rekord', rekord); }
+  laeufe++; lager.schreib('laeufe', laeufe);
+  $('endM').textContent = m; $('neu').hidden = !neu;
+  $('endInfo').textContent = `${geld} ${geld === 1 ? 'Münze' : 'Münzen'}` + (neu ? '' : `, Rekord ${rekord} m`);
+  windAus();
+  if (todArt === 1) {
+    zisch(300, 90, .6, .7); klang(180, 45, .4, 'sawtooth', .14);
+    for (let i = 0; i < 26; i++) teile.push({x: s.x + (Math.random() - .5) * 40, y: LAVA - 4, vx: (Math.random() - .5) * 420 + s.vx * .25, vy: -180 - Math.random() * 620, r: 5 + Math.random() * 10, t: 0, d: 1.1, f: i % 3 ? '#f0304a' : MUENZE, g: 1700});
+    s.vx *= .1; s.vy = 90;
+  } else {
+    zisch(2600, 300, .18, .6); klang(320, 60, .3, 'square', .16);
+    for (let i = 0; i < 14; i++) { const a = Math.random() * TAU; teile.push({x: s.x, y: s.y - 14, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, r: 4 + Math.random() * 6, t: 0, d: .5, f: i % 2 ? CREME : ORANGE, g: 600}); }
+    s.vx *= -.15; s.vy = 60; hase.dreh = -7;
+  }
+}
+const funken = (x, y, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 120 + Math.random() * 200; teile.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 4, t: 0, d: .28, f: i % 2 ? CREME : ORANGE, g: 500}); } };
+const staub = (x, y, n, f) => { for (let i = 0; i < n; i++) teile.push({x: x + (Math.random() - .5) * 26, y, vx: (Math.random() - .7) * 220, vy: -Math.random() * 110, r: 5 + Math.random() * 6, t: 0, d: .45, f, g: 60}); };
+
+/* ---- Kamera ---- */
+function masse() {
+  const r = bild.getBoundingClientRect(); if (!r.width || !r.height) return;
+  sicht.dpr = Math.min(window.devicePixelRatio || 1, 2); sicht.w = r.width; sicht.h = r.height;
+  bild.width = Math.round(r.width * sicht.dpr); bild.height = Math.round(r.height * sicht.dpr);
+  sicht.s = Math.min(r.height / 900, r.width / 690); sicht.vw = r.width / sicht.s; sicht.vh = r.height / sicht.s;
+  sicht.oben = -(sicht.vh - 900) * .5; sicht.anker = klemm(.2 + sicht.vw / 9000, .26, .38);
+}
+const kamZiel = () => haken ? misch(s.x, haken.x + 50, .55) : s.x + klemm(s.vx * .1, -30, 90);
+function kamera(dt) {
+  // kritisch gedämpfte Feder: weich, ohne Nachwippen
+  const w = 6.2, z = kamZiel() + (modus === 'lauf' ? klemm(s.vx, 0, 900) * .13 : 0), d = kam.x - z, e = Math.exp(-w * dt), j = (kam.v + w * d) * dt;
+  kam.v = (kam.v - w * j) * e; kam.x = z + (d + j) * e;
+  kam.y += ((klemm(s.y, 100, 800) - 430) * .05 - kam.y) * (1 - Math.exp(-4 * dt));
+}
+
+/* ---- Farben: alle 250 m eine neue Tageszeit ---- */
+const STIMMUNG = [
+  ['#93e6d8', '#dcf8e9', '#62cbc2', '#35a5a8', '#1f7c88'],
+  ['#a9d0ff', '#eaf3ff', '#7aabf0', '#4c80d6', '#3159ab'],
+  ['#dfb6f3', '#faeaff', '#b987dc', '#8f5cc0', '#673b9b'],
+  ['#ffd0d6', '#fff0ea', '#f09fb4', '#cf6a90', '#9c4379'],
+].map(p => p.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))));
+let farbe = [], farbSchl = '';
+function farben(m) {
+  const z = m / 250, i = Math.floor(z), t = klemm((z - i - .84) / .16, 0, 1), k = i + ':' + t.toFixed(2);
+  if (k === farbSchl) return; farbSchl = k;
+  const a = STIMMUNG[i % 4], b = STIMMUNG[(i + 1) % 4];
+  farbe = a.map((q, n) => q.map((v, j) => Math.round(misch(v, b[n][j], t))));
+}
+const rgb = (q, d = 1) => `rgb(${q.map(v => Math.min(255, v * d) | 0).join()})`;
+
+/* ---- Zeichnen ---- */
+const weg = (...p) => { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); };
+function ebene(par, q, abstand, hMin, hMax, breit, seed, l, r, unten) {
+  const ox = kam.x * (1 - par), a = Math.floor((l - ox - abstand) / abstand), b = Math.ceil((r - ox + abstand) / abstand);
+  const hell = rgb(q, 1.1), grund = rgb(q), dunkel = rgb(q, .88);
+  for (let k = a; k <= b; k++) {
+    const h1 = hash(k * 7 + seed), h2 = hash(k * 13 + seed + 5), h3 = hash(k * 29 + seed + 11);
+    const x = ox + (k + .5 * h1) * abstand, w = breit * (.7 + .7 * h2), y = misch(hMin, hMax, h3), sch = y + 50 + 90 * h1, e = w * .15;
+    c.fillStyle = grund; weg(x, unten, x, sch + 16, x + 12, sch, x + e, sch, x + e, y + 18, x + e + 16, y, x + w - e - 12, y, x + w - e, y + 14, x + w - e, sch + 34, x + w - 8, sch + 34, x + w, sch + 50, x + w, unten); c.fill();
+    c.fillStyle = dunkel; weg(x + w * .66, y, x + w - e - 12, y, x + w - e, y + 14, x + w - e, sch + 34, x + w - 8, sch + 34, x + w, sch + 50, x + w, unten, x + w * .56, unten, x + w * .7, sch + 60, x + w * .6, sch - 10); c.fill();
+    c.fillStyle = hell; weg(x + e, y + 18, x + e + 16, y, x + w * .62, y, x + w * .58, y + 9, x + e + 20, y + 9, x + e + 8, y + 22, x + e + 8, sch, x + e, sch); c.fill();
+    c.fillStyle = dunkel; c.fillRect(x, sch + 80 + 40 * h2, w * .62, 9); c.fillRect(x + w * .1, sch + 112 + 40 * h2, w * .4, 6); c.fillRect(x + e, y + 34, w * .36, 6);
+  }
+}
+function wolke(x, y, g, f) { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, 190 * g, 26 * g, 13 * g); c.roundRect(x + 34 * g, y - 20 * g, 100 * g, 34 * g, 17 * g); c.roundRect(x + 70 * g, y + 14 * g, 150 * g, 22 * g, 11 * g); c.fill(); }
+
+function hakenBild(h, an, nah) {
+  const o = decke(welt, h.x) - 8, f = an ? ORANGE : FELS;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = FELS; c.lineWidth = 7; c.beginPath(); c.moveTo(h.x, o); c.lineTo(h.x, h.y - 40); c.stroke();
+  c.fillStyle = FELS; c.beginPath(); c.roundRect(h.x - 9, h.y - 50, 18, 20, 5); c.fill();
+  const form = () => { c.beginPath(); c.moveTo(h.x, h.y - 32); c.lineTo(h.x, h.y - 16); c.arc(h.x, h.y, 16, -Math.PI / 2, Math.PI * 1.02); };
+  if (an) { form(); c.strokeStyle = FELS; c.lineWidth = 17; c.stroke(); }
+  form(); c.strokeStyle = f; c.lineWidth = 10; c.stroke();
+}
+function zielRing(h, t, voll) {
+  const p = Math.min(1, t / .16), r = misch(74, 40, 1 - (1 - p) ** 3) + (ruhig.matches ? 0 : Math.sin(uhr * 7) * 2.5);
+  c.save(); c.translate(h.x, h.y); c.lineCap = 'butt';
+  if (voll) {
+    c.beginPath(); c.arc(0, 0, r, 0, TAU); c.globalAlpha = .45; c.fillStyle = CREME; c.fill(); c.globalAlpha = 1;
+    if (!ruhig.matches) c.rotate(uhr * 1.6);
+    for (const [f, w] of [[FELS, 13], [ORANGE, 7]]) { c.strokeStyle = f; c.lineWidth = w; const z = f === FELS ? .06 : 0; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, r, i * TAU / 4 + .22 - z, (i + 1) * TAU / 4 - .22 + z); c.stroke(); } }
+  } else { c.strokeStyle = ORANGE; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 34, 0, TAU); c.stroke(); }
+  c.restore();
+}
+function muenzeBild(m) {
+  const k = Math.abs(Math.cos(uhr * 3.2 + m.x * .012)) * .8 + .2;
+  c.save(); c.translate(m.x, m.y); c.scale(k, 1);
+  c.fillStyle = FELS; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill();
+  c.fillStyle = MUENZE; c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.fill();
+  c.fillStyle = '#eda90c'; c.beginPath(); c.arc(0, 0, 13, -.6, Math.PI - .6); c.arc(-2.5, -2.5, 11, Math.PI - .5, -.7, true); c.fill();
+  c.fillStyle = '#c98a00'; c.beginPath(); c.roundRect(-2.5, -7, 5, 14, 2.5); c.fill();
+  c.restore();
+}
+
+/* Der Hase. Erst alle Teile als dunkle Kontur, dann als Fläche: ergibt eine Aufkleber-Silhouette. */
+function haseBild(x, y) {
+  const co = Math.cos(hase.rot), si = Math.sin(hase.rot), lok = p => { const a = p[0] - x, b = p[1] - y; return [(a * co + b * si) / 1.13, (-a * si + b * co + 4) / 1.13]; };
+  const kw = -Math.sin(hase.rot) * .55, kx = 5, ky = -17, a = hase.arm, b = hase.bein, f = hase.flug || 0;
+  const [o1, o2, o3, o4] = hase.ohr.map(lok);
+  const teileH = [];
+  const t = (farb, w, bau) => { const p = new Path2D(); bau(p); teileH.push([farb, w, p]); };
+  const hand = [misch(16, 1, a), misch(12, -40, a)];
+  const ohr = (q1, q2, dx, farb, spitz) => {
+    const bx = kx + dx, by = ky - 9, mx = q1[0], my = q1[1];
+    t(farb, 11, p => { p.moveTo(bx, by); p.quadraticCurveTo(mx, my, q2[0], q2[1]); });
+    t(spitz, 10, p => { p.moveTo(misch(mx, q2[0], .55), misch(my, q2[1], .55)); p.lineTo(q2[0], q2[1]); });
+  };
+  ohr(o3, o4, -5, '#d95d06', '#2b0c2a');
+  t('#d95d06', 8, p => { p.moveTo(-5, -1); p.quadraticCurveTo(misch(-12, -9, a), misch(8, -18, a), hand[0] - 5 * (1 - a) - 2, hand[1] + 4); });
+  t(CREME, 0, p => p.arc(-15, 19, 7.5, 0, TAU));
+  // Beine: hängen, stehen oder strecken sich im Flug
+  const bein = (farb, v, vor) => t(farb, 9.5, p => {
+    const w = b * v, hx = -3 + vor, hy = 22, kx2 = hx + misch(8, 0, f) + w * 5, ky2 = hy + 7, fx = hx + misch(3, -6, f) + w * 15, fy = hy + misch(13, 20, f);
+    p.moveTo(hx, hy); p.lineTo(kx2, ky2); p.lineTo(fx, fy); p.lineTo(fx + misch(10, 2, f), fy + misch(0, 8, f));
+  });
+  bein('#d95d06', 1.5, -4);
+  t(ORANGE, 0, p => p.ellipse(0, 9, 13.5, 19, 0, 0, TAU));
+  t('#ffd9ae', 0, p => p.ellipse(5, 10, 7, 13, -.1, 0, TAU));
+  bein(ORANGE, 1, 2);
+  t('#1f7c88', 9, p => { p.moveTo(-7, -5); p.quadraticCurveTo(2, 0, 11, -5); });
+  ohr(o1, o2, 1, ORANGE, '#2b0c2a');
+  t(ORANGE, 0, p => p.ellipse(kx, ky, 14.5, 13, kw, 0, TAU));
+  c.save(); c.translate(x, y); c.rotate(hase.rot); c.translate(0, -4); c.scale(1.13, 1.13); c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = FELS;
+  const arm = new Path2D(); arm.moveTo(4, 0); arm.quadraticCurveTo(misch(14, 12, a), misch(8, -18, a), hand[0], hand[1]);
+  for (const [, w, p] of teileH) { c.lineWidth = w + 7; c.stroke(p); }
+  c.lineWidth = 15.5; c.stroke(arm); c.beginPath(); c.arc(hand[0], hand[1], 8.5, 0, TAU); c.fillStyle = FELS; c.fill();
+  const kopf = teileH.pop();                        // Kopf zuletzt, damit der Arm das Gesicht nicht verdeckt
+  for (const [farb, w, p] of teileH) { if (w) { c.strokeStyle = farb; c.lineWidth = w; c.stroke(p); } else { c.fillStyle = farb; c.fill(p); } }
+  c.strokeStyle = ORANGE; c.lineWidth = 8.5; c.stroke(arm);
+  c.fillStyle = '#ffd9ae'; c.beginPath(); c.arc(hand[0], hand[1], 5, 0, TAU); c.fill();
+  c.strokeStyle = '#d95d06'; c.lineWidth = 2.5; c.stroke(kopf[2]); c.fillStyle = ORANGE; c.fill(kopf[2]);
+  // Gesicht
+  c.save(); c.translate(kx, ky); c.rotate(kw);
+  c.fillStyle = '#ffd9ae'; c.beginPath(); c.ellipse(9, 4.5, 7, 5.5, 0, 0, TAU); c.fill();
+  c.fillStyle = FELS; c.beginPath(); c.ellipse(15, 1.5, 3, 2.4, 0, 0, TAU); c.fill();
+  if (modus === 'tot') { c.strokeStyle = FELS; c.lineWidth = 2.8; c.beginPath(); c.moveTo(0, -7); c.lineTo(7, -1); c.moveTo(7, -7); c.lineTo(0, -1); c.stroke(); }
+  else if (hase.blinzeln < .1) { c.strokeStyle = FELS; c.lineWidth = 2.6; c.beginPath(); c.moveTo(0, -4); c.lineTo(8, -4); c.stroke(); }
+  else { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(4, -4, 5, 5.8, 0, 0, TAU); c.fill(); c.fillStyle = '#2b0c2a'; c.beginPath(); c.arc(6, -3.8, 3, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(7, -5.2, 1.1, 0, TAU); c.fill(); }
+  c.fillStyle = '#ffa868'; c.beginPath(); c.ellipse(0, 4, 3.4, 2.4, 0, 0, TAU); c.fill();
+  c.restore();
+  c.restore();
+}
+function haseBewegen(dt, x, y) {
+  hase.blinzeln = hase.blinzeln < 0 ? 1.5 + Math.random() * 2.5 : hase.blinzeln - dt;
+  const zu = (v, z, k) => v + (z - v) * (1 - Math.exp(-k * dt)), rund = v => v - TAU * Math.round(v / TAU);
+  let z;
+  if (stand) z = 0;
+  else if (haken) { hase.salto = false; z = Math.atan2(haken.x - x, -(haken.y - y)); z = hase.rot + rund(z - hase.rot); }
+  else {
+    const flug = klemm(Math.atan2(s.vy, Math.max(60, s.vx)), -1, 1.1) * .55 + 1;
+    if (hase.salto) { hase.salto = false; hase.rot = rund(hase.rot); hase.ziel = flug - TAU; hase.luft = true; }
+    z = hase.luft ? flug - TAU : hase.rot + rund(flug - hase.rot);
+  }
+  if (haken || stand) { hase.luft = false; }
+  if (modus === 'tot') { hase.rot += hase.dreh * dt; hase.dreh *= Math.exp(-2 * dt); }
+  else {
+    const w = haken ? 26 : stand ? 18 : 8.5, a = w * w * (z - hase.rot) - 2 * w * (haken ? 1 : .85) * hase.dreh;
+    hase.dreh += a * Math.min(dt, .02); hase.rot += hase.dreh * dt;
+  }
+  if (stand) hase.rot = zu(hase.rot, 0, 20);
+  hase.arm = zu(hase.arm, stand ? 0 : 1, 18); hase.flug = zu(hase.flug || 0, stand ? 0 : haken ? .35 : 1, 9);
+  hase.bein = zu(hase.bein, stand ? 0 : haken ? klemm(-hase.dreh * .28, -1.1, 1.1) : Math.sin(uhr * 9) * .25, 10);
+  // Ohren: zwei Glieder, die dem Kopf nachwehen
+  const co = Math.cos(hase.rot), si = Math.sin(hase.rot), kw = hase.rot - Math.sin(hase.rot) * .55, wx = x + 6 * co + 33 * si, wy = y + 6 * si - 33 * co;
+  const v = Math.hypot(s.vx, s.vy), l = klemm(v / 700, 0, 1), rx = -s.vx / (v || 1), ry = -s.vy / (v || 1), hoch = [Math.sin(kw), -Math.cos(kw)];
+  for (const [i, sp] of [[0, .12], [2, -.38]]) {
+    const wip = Math.sin(uhr * (stand ? 2.2 : 17) + i) * (stand ? .06 : .16 * l);
+    const dx = misch(hoch[0] + sp, rx, l * .8) - ry * wip, dy = misch(hoch[1], ry, l * .8) + rx * wip, n = Math.hypot(dx, dy) || 1;
+    let ax = wx + (i ? -6 : 1) * co, ay = wy + (i ? -6 : 1) * si;
+    for (const j of [0, 1]) {
+      const p = hase.ohr[i + j]; p[0] = zu(p[0], ax + dx / n * 19, j ? 20 : 34); p[1] = zu(p[1], ay + dy / n * 19, j ? 20 : 34);
+      const ex = p[0] - ax, ey = p[1] - ay, e = Math.hypot(ex, ey) || 1, m = klemm(e, 16, 22); p[0] = ax + ex / e * m; p[1] = ay + ey / e * m; ax = p[0]; ay = p[1];
+    }
+  }
+}
+const welle = (x, k) => Math.sin(x * .011 + uhr * 1.5 * k) * 7 + Math.sin(x * .023 - uhr * 2.1 * k) * 4;
+function lavaBild(l, r, u) {
+  const zug = (y, k, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(l, u); for (let x = l; x <= r + 24; x += 24) c.lineTo(x, y + welle(x, k)); c.lineTo(r + 24, u); c.fill(); };
+  zug(LAVA - 12, -1, '#a90f3a'); zug(LAVA + 1, 1, MUENZE); zug(LAVA + 9, 1, '#f0304a'); zug(LAVA + 74, -.6, '#cf1b41');
+  if (u > LAVA + 190) zug(LAVA + 190, .5, '#a90f3a'); if (u > LAVA + 330) zug(LAVA + 330, -.4, '#820b35');
+  // Schollen und Blasen
+  for (let k = Math.floor(l / 230) - 1; k <= r / 230; k++) {
+    const h = hash(k + 300), x = k * 230 + h * 120 + Math.sin(uhr * .5 + k) * 12, w = 46 + 60 * hash(k + 40), y = LAVA + 13 + welle(x, 1);
+    c.fillStyle = '#6d0d36'; c.beginPath(); c.roundRect(x, y - 7, w, 15, 7); c.fill(); c.fillStyle = FELS; c.beginPath(); c.roundRect(x + 3, y - 8, w - 6, 9, 5); c.fill();
+    const t = (uhr * .55 + h * 3) % 1, bx = x + 140, br = 15 * Math.min(1, t * 1.5);
+    if (t < .8) { c.fillStyle = '#f0304a'; c.beginPath(); c.arc(bx, LAVA + 12 + welle(bx, 1) - br * .5, br, 0, TAU); c.fill(); c.fillStyle = MUENZE; c.beginPath(); c.arc(bx - br * .35, LAVA + 9 + welle(bx, 1) - br * .8, br * .24, 0, TAU); c.fill(); }
+    c.fillStyle = '#f0304a'; c.beginPath(); c.roundRect(x + 30 * h, LAVA + 104 + 34 * h, 54 + 50 * h, 11, 6); c.fill();
+  }
+}
+function deckeBild(l, r, o) {
+  const a = Math.floor(l / ZAHN) - 1, b = Math.ceil(r / ZAHN) + 1;
+  for (let k = a; k <= b; k++) {
+    const x = k * ZAHN, y = decke(welt, x + ZAHN / 2), h = zahnHoehe(k);
+    c.fillStyle = CREME; weg(x - 1, y - 14, x + ZAHN + 1, y - 14, x + ZAHN - 3, y, x + ZAHN / 2, y + h, x + 3, y); c.fill();
+    c.fillStyle = '#d8a5a8'; weg(x + ZAHN / 2 + 2, y - 14, x + ZAHN + 1, y - 14, x + ZAHN - 3, y, x + ZAHN / 2, y + h, x + ZAHN / 2 + 4, y + 6); c.fill();
+  }
+  const rand = (d, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(a * ZAHN, o); for (let k = a; k <= b; k++) { const x = (k + .5) * ZAHN; c.lineTo(x - 12, decke(welt, x) + 4 - d + 5 * hash(k + 70)); c.lineTo(x + 12, decke(welt, x) + 4 - d - 5 * hash(k + 71)); } c.lineTo(b * ZAHN, o); c.fill(); };
+  rand(0, '#5e2457'); rand(11, FELS);
+  if (o < -40) { rand(110, '#471944'); rand(136, FELS); }
+  // Einschlüsse im Fels, sichtbar vor allem im Hochformat
+  if (o < -60) for (let k = Math.floor(l / 260) - 1; k <= r / 260; k++) for (let j = 0; -90 - j * 130 > o - 60; j++) {
+    const h = hash(k * 31 + j * 17), x = k * 260 + h * 170 + (j % 2) * 120, y = -96 - j * 130 - 46 * hash(k + j * 9);
+    c.fillStyle = c.strokeStyle = '#4c1c49';
+    if (h > .8) { c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); for (let t = 0; t < 15; t += .5) c.lineTo(x + Math.cos(t) * t * 2.3, y + Math.sin(t) * t * 2.3); c.stroke(); }
+    else { c.beginPath(); c.roundRect(x, y, 46 + 90 * h, 14 + 12 * h, 10); c.fill(); }
+  }
+}
+function vorsprung(l, u) {
+  if (l > FELSKANTE + 60) return;
+  c.fillStyle = FELS; weg(l - 20, BODEN, FELSKANTE - 10, BODEN, FELSKANTE, BODEN + 10, FELSKANTE - 6, BODEN + 46, FELSKANTE - 46, BODEN + 74, FELSKANTE - 62, BODEN + 170, FELSKANTE - 104, BODEN + 210, FELSKANTE - 92, u, l - 20, u); c.fill();
+  c.fillStyle = '#5e2457'; weg(l - 20, BODEN, FELSKANTE - 10, BODEN, FELSKANTE, BODEN + 10, l - 20, BODEN + 10); c.fill();
+  c.fillStyle = '#4c1c49'; c.fillRect(l - 20, BODEN + 96, Math.max(0, FELSKANTE - 110 - l), 12); c.fillRect(l - 20, BODEN + 236, Math.max(0, FELSKANTE - 170 - l), 9);
+}
+function seilBild(x, y) {
+  if (!haken) return;
+  const co = Math.cos(hase.rot), si = Math.sin(hase.rot), hx = x + co + 49 * si, hy = y + si - 49 * co, zx = haken.x, zy = haken.y + 8;
+  const p = Math.min(1, seilNeu / .055), ex = misch(hx, zx, p), ey = misch(hy, zy, p), dx = ex - hx, dy = ey - hy, d = Math.hypot(dx, dy) || 1;
+  const locker = Math.max(0, s.L - Math.hypot(s.x - haken.x, s.y - haken.y)) * .5, schw = ruhig.matches ? 0 : Math.sin(seilNeu * 60) * 20 * Math.exp(-seilNeu * 13) + hase.dreh * 1.5;
+  const mx = hx + dx / 2 - dy / d * schw, my = hy + dy / 2 + dx / d * schw + locker;
+  c.lineCap = 'round';
+  for (const [f, w] of [[FELS, 10], [CREME, 5]]) { c.strokeStyle = f; c.lineWidth = w; c.beginPath(); c.moveTo(hx, hy); c.quadraticCurveTo(mx, my, ex, ey); c.stroke(); }
+  if (p === 1) { c.strokeStyle = CREME; c.lineWidth = 5; c.beginPath(); c.arc(haken.x, haken.y + 13, 9, 0, TAU); c.stroke(); }
+}
+function spurBild() {
+  if (spur.length < 3) return;
+  c.fillStyle = CREME; c.globalAlpha = .6; c.beginPath(); const n = spur.length, re = [];
+  for (let i = 0; i < n; i++) {
+    const p = spur[i], q = spur[Math.min(n - 1, i + 1)], o = spur[Math.max(0, i - 1)], dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1, w = 11 * (i / n) * p.k;
+    c.lineTo(p.x - dy / d * w, p.y + dx / d * w); re.push(p.x + dy / d * w, p.y - dx / d * w);
+  }
+  for (let i = re.length - 2; i >= 0; i -= 2) c.lineTo(re[i], re[i + 1]);
+  c.fill(); c.globalAlpha = 1;
+}
+function hinweis(x, y) {
+  // Nur in den ersten Läufen: zeigt den Moment zum Loslassen und Greifen direkt am Hasen.
+  if (modus !== 'lauf' || stand || laeufe > 3 || weit > 2400) return;
+  let t = '';
+  if (haken) { if (s.x > haken.x + haken.L * .45 && s.vy < 0 && s.vx > 0) t = 'Loslassen!'; }
+  else if (flugT > .16) t = 'Halten!';
+  if (!t) return;
+  c.font = '400 30px "Dela Gothic One", Rubik, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
+  c.lineWidth = 11; c.strokeStyle = FELS; c.strokeText(t, x, y + 84); c.fillStyle = CREME; c.fillText(t, x, y + 84);
+}
+function rekordLinie(o, l, r) {
+  const x = alterRekord * METER; if (!alterRekord || x < l - 100 || x > r + 100) return;
+  c.strokeStyle = CREME; c.lineWidth = 6; c.setLineDash([18, 16]); c.lineCap = 'butt'; c.beginPath(); c.moveTo(x, decke(welt, x)); c.lineTo(x, LAVA); c.stroke(); c.setLineDash([]);
+  c.fillStyle = FELS; weg(x, 700, x + 168, 700, x + 150, 722, x + 168, 744, x, 744); c.fill();
+  c.fillStyle = CREME; c.font = '700 23px Rubik, sans-serif'; c.textAlign = 'left'; c.fillText(`Rekord ${alterRekord}`, x + 13, 730);
+}
+function zeichne(a) {
+  const k = sicht.s * sicht.dpr, x = misch(alt.x, s.x, a), y = misch(alt.y, s.y, a);
+  let l = kam.x - sicht.vw * sicht.anker, o = sicht.oben + kam.y;
+  if (wackel > 0 && !ruhig.matches) { l += Math.sin(uhr * 90) * 13 * wackel * wackel; o += Math.cos(uhr * 77) * 13 * wackel * wackel; }
+  const r = l + sicht.vw, u = o + sicht.vh;
+  farben(Math.max(0, weit) / METER);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = rgb(farbe[0]); c.fillRect(0, 0, bild.width, bild.height);
+  c.setTransform(k, 0, 0, k, -l * k, -o * k);
+  c.fillStyle = rgb(farbe[1]); c.beginPath(); c.arc(l + sicht.vw * .66 - (kam.x * .02) % 300, 380, 170, 0, TAU); c.fill();
+  for (let i = Math.floor((l - kam.x * .94) / 520) - 1; i * 520 + kam.x * .94 < r; i++) wolke(i * 520 + kam.x * .94 + hash(i + 3) * 200, 210 + 190 * hash(i + 8), .8 + .7 * hash(i + 21), rgb(farbe[1]));
+  ebene(.14, farbe[2], 300, 300, 600, 240, 1, l, r, u);
+  ebene(.3, farbe[3], 430, 420, 690, 280, 50, l, r, u);
+  ebene(.52, farbe[4], 620, 600, 760, 300, 90, l, r, u);
+  rekordLinie(o, l, r);
+  const sichtbar = welt.haken.filter(h => h.x > l - 80 && h.x < r + 80);
+  const naechst = haken && ziel === haken ? welt.haken[welt.haken.indexOf(haken) + 1] : null;
+  spurBild();
+  for (const h of sichtbar) { if (modus !== 'tot' && h === ziel && h !== haken) zielRing(h, zielNeu, true); else if (h === naechst && modus === 'lauf') zielRing(h, 1, false); hakenBild(h, modus !== 'tot' && (h === ziel || h === haken)); }
+  for (const m of welt.muenzen) if (m.x > l - 30 && m.x < r + 30) muenzeBild(m);
+  // Glut steigt auf
+  for (let i = 0; i < (ruhig.matches ? 0 : 22); i++) { const h = hash(i + 500), t = (uhr * (.12 + .1 * h) + h * 7) % 1, px = l + (((h * 7919 - kam.x * .9) % sicht.vw) + sicht.vw) % sicht.vw + Math.sin(uhr * 2 + i) * 14, g = (1 - t) * (4 + 5 * h); c.fillStyle = i % 3 ? '#f0304a' : MUENZE; c.fillRect(px, LAVA - t * 460, g, g); }
+  if (modus === 'tot' && todArt === 1) { haseBild(x, y); lavaBild(l, r, u); }
+  else { lavaBild(l, r, u); }
+  vorsprung(l, u);
+  deckeBild(l, r, o);
+  if (!(modus === 'tot' && todArt === 1)) { seilBild(x, y); haseBild(x, y); }
+  for (const p of teile) { const g = p.r * (1 - p.t / p.d); c.fillStyle = p.f; c.beginPath(); c.arc(p.x, p.y, Math.max(0, g), 0, TAU); c.fill(); }
+  hinweis(x, y);
+  if (blitz > 0 && !ruhig.matches) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = blitz * .55; c.fillStyle = CREME; c.fillRect(0, 0, bild.width, bild.height); c.globalAlpha = 1; }
+}
+
+/* ---- Hauptschleife ---- */
+function bildlauf(jetzt) {
+  requestAnimationFrame(bildlauf);
+  const dt = letzte ? Math.min(.05, (jetzt - letzte) / 1000) : 0; letzte = jetzt;
+  if (!angehalten) weiter(dt);
+  zeichne(rest / DT);
+}
+function weiter(dt) {
+  uhr += dt;
+  if (modus !== 'tot') { rest += dt; while (rest >= DT && modus !== 'tot') { rest -= DT; takt(); } }
+  if (modus === 'tot') {
+    tZeit += dt; rest = 0; alt.x = s.x; alt.y = s.y;
+    if (todArt === 1) { s.y = Math.min(s.y + 70 * dt, LAVA + 130); s.x += s.vx * dt; } else { s.vy += G * .7 * dt; s.y = Math.min(s.y + s.vy * dt, LAVA + 130); s.x += s.vx * dt; alt.x = s.x; alt.y = s.y; if (s.y > LAVA + 20) todArt = 1; }
+    if (tZeit > .28 && $('ende').hidden) { $('ende').hidden = false; $('hud').style.opacity = 0; }
+  }
+  const a = rest / DT, x = misch(alt.x, s.x, a), y = misch(alt.y, s.y, a);
+  kamera(dt); haseBewegen(dt, x, y);
+  ziel = haken && s.x < haken.x + 8 ? haken : naechsterHaken(welt, s);
+  zielNeu += dt; if (ziel !== zielAlt) { zielAlt = ziel; zielNeu = 0; }
+  seilNeu += dt; flugT = haken || stand ? 0 : flugT + dt; wackel = Math.max(0, wackel - dt * 2.6); blitz = Math.max(0, blitz - dt * 6);
+  if (dt && modus === 'lauf' && !stand) { spur.push({x, y: y + 6, k: klemm((Math.hypot(s.vx, s.vy) - 250) / 500, 0, 1), t: uhr}); }
+  while (spur.length && uhr - spur[0].t > .3) spur.shift();
+  for (const p of teile) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  teile = teile.filter(p => p.t < p.d);
+  zeigeMeter(Math.max(0, Math.floor(weit / METER)));
+  if (wind && modus === 'lauf') { const v = klemm((Math.hypot(s.vx, s.vy) - 300) / 900, 0, 1); wind.g.gain.setTargetAtTime(v * v * .22, ak.currentTime, .06); wind.f.frequency.setTargetAtTime(350 + v * 1100, ak.currentTime, .06); }
+  // Strecke voraus und nächste Welt häppchenweise bauen, damit nichts ruckelt und der Neustart sofort klappt
+  if (!baueBis(welt, s.x + 4200, 2)) return;
+  if (welt.haken.length > 24 && welt.haken[6].x < s.x - 1600) aufraeumen();
+  if (!vorrat) vorrat = neueWelt(saat());
+  baueBis(vorrat, 2600, 1.5);
+}
+function aufraeumen() {
+  const g = welt.haken[4].x;
+  welt.haken.splice(0, 4); while (welt.decke[2].x < g - 1200) welt.decke.shift();
+  let i = 0; while (welt.muenzen[i] && welt.muenzen[i].x < g) i++; welt.muenzen.splice(0, i); for (const h of welt.haken) h.m = Math.max(0, h.m - i);
+}
+new ResizeObserver(masse).observe(bild);
+masse(); tonZeigen(); neuerLauf(); requestAnimationFrame(bildlauf);
+document.fonts?.load('30px "Dela Gothic One"').catch(() => {});
+</script>
+</body>
+</html>
